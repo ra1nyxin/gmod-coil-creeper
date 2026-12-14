@@ -71,6 +71,23 @@ function ENT:ReleaseVictim()
     self.AttachCooldown = CurTime() + 2
 end
 
+local function attachmentPosition(ent, bone, offset)
+    if bone then
+        if not ent:IsPlayer() then
+            local index = ent:TranslateBoneToPhysBone(bone)
+            local anchor = index and index >= 0 and ent:GetPhysicsObjectNum(index)
+            if IsValid(anchor) then return anchor:LocalToWorld(offset) end
+        end
+        local matrix = ent:GetBoneMatrix(bone)
+        if matrix then return LocalToWorld(offset, angle_zero, matrix:GetTranslation(), matrix:GetAngles()) end
+        local position, angles = ent:GetBonePosition(bone)
+        if position and angles and position ~= ent:GetPos() then
+            return LocalToWorld(offset, angle_zero, position, angles)
+        end
+    end
+    return ent:LocalToWorld(Vector(0, 0, 32) + offset)
+end
+
 function ENT:Think()
     local body = self.CoilBody
     if not IsValid(body) then self:Remove(); return end
@@ -86,14 +103,20 @@ function ENT:Think()
     end
     if IsValid(self.Victim) and ((self.Victim:IsPlayer() and self.Victim:Alive()) or (self.Victim:GetClass() == "prop_ragdoll" and config("ragdolls") == 1 and now < self.AttachUntil)) then
         local ply = self.Victim
-        local pos
-        if self.AttachBone then pos = ply:GetBonePosition(self.AttachBone) end
-        pos = (pos or (ply:GetPos() + Vector(0, 0, 32))) + self.AttachOffset
-        local correction = (pos - phys:GetPos()) * 3
-        local length = correction:Length()
-        if length > 100 then correction = correction * (100 / length) end
+        local pos = attachmentPosition(ply, self.AttachBone, self.AttachOffset)
         phys:Wake()
-        phys:SetVelocity(correction)
+        phys:ComputeShadowControl({
+            secondstoarrive = 0.08,
+            pos = pos,
+            angle = phys:GetAngles(),
+            maxangular = 200,
+            maxangulardamp = 1000,
+            maxspeed = 1200,
+            maxspeeddamp = 2000,
+            dampfactor = 0.8,
+            teleportdistance = 0,
+            deltatime = 0.05
+        })
         phys:AddAngleVelocity(Vector(0, 0, math.sin(now * 8) * 0.1))
         if not ply:IsPlayer() then
             local body = ply:GetPhysicsObject()

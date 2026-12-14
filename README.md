@@ -1,6 +1,6 @@
 # Coil
 
-Version / 版本：0.3.1
+Version / 版本：0.3.2
 
 ## 中文
 
