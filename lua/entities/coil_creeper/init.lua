@@ -6,17 +6,28 @@ local function config(name)
     return GetConVar("coil_" .. name):GetFloat()
 end
 function ENT:Initialize()
-    self:SetModel("models/props_lab/power_cable001.mdl")
-    self:PhysicsInit(SOLID_VPHYSICS)
-    self:SetMoveType(MOVETYPE_VPHYSICS)
-    self:SetSolid(SOLID_VPHYSICS)
-    self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+    self:SetModel("models/props_junk/PopCan01a.mdl")
+    self:SetNoDraw(true)
+    self:SetMoveType(MOVETYPE_NONE)
+    self:SetSolid(SOLID_NONE)
     self:SetHealth(config("health"))
     self.NextBite = 0
     self.NextEscape = 0
     self.NextTarget = 0
-    local head = self:GetPhysicsObject()
-    if IsValid(head) then head:SetMass(2); head:SetDamping(1, 8); head:Wake() end
+    local body = ents.Create("prop_ragdoll")
+    if not IsValid(body) then self:Remove(); return end
+    body:SetModel("models/props_lab/power_cable001.mdl")
+    body:SetPos(self:GetPos())
+    body:SetAngles(self:GetAngles())
+    body:Spawn()
+    body:Activate()
+    body:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+    body.CoilController = self
+    self.CoilBody = body
+    self:DeleteOnRemove(body)
+    body:CallOnRemove("CoilController", function()
+        if IsValid(self) then self:Remove() end
+    end)
 end
 
 function ENT:FindTarget()
@@ -27,7 +38,7 @@ function ENT:FindTarget()
     end
     if config("ragdolls") == 1 then
         for _, rag in ipairs(ents.FindInSphere(self:GetPos(), config("detection"))) do
-            if rag:GetClass() == "prop_ragdoll" then
+            if rag:GetClass() == "prop_ragdoll" and not IsValid(rag.CoilController) then
                 local d = self:GetPos():DistToSqr(rag:WorldSpaceCenter())
                 if d < distance then best, distance = rag, d end
             end
@@ -56,20 +67,29 @@ function ENT:ReleaseVictim()
 end
 
 function ENT:Think()
-    local phys = self:GetPhysicsObject()
-    if self.Dead or not IsValid(phys) then return end
+    local body = self.CoilBody
+    if not IsValid(body) then self:Remove(); return end
+    if self.Dead then return end
+    local phys = body:GetPhysicsObjectNum(9)
+    if not IsValid(phys) then return end
+    self:SetPos(phys:GetPos())
     local now = CurTime()
+    if body:IsPlayerHolding() then
+        if self.Victim then self:ReleaseVictim() end
+        self:NextThink(now + 0.05)
+        return true
+    end
     if IsValid(self.Victim) and ((self.Victim:IsPlayer() and self.Victim:Alive()) or (self.Victim:GetClass() == "prop_ragdoll" and config("ragdolls") == 1 and now < self.AttachUntil)) then
         local ply = self.Victim
         local pos
         if self.AttachBone then pos = ply:GetBonePosition(self.AttachBone) end
         pos = (pos or (ply:GetPos() + Vector(0, 0, 32))) + self.AttachOffset
-        local correction = (pos - self:GetPos()) * 12 - phys:GetVelocity() * 4
+        local correction = (pos - phys:GetPos()) * 3
         local length = correction:Length()
-        if length > 450 then correction = correction * (450 / length) end
+        if length > 100 then correction = correction * (100 / length) end
         phys:Wake()
         phys:SetVelocity(correction)
-        phys:AddAngleVelocity(Vector(0, 0, math.sin(now * 8) * 0.5))
+        phys:AddAngleVelocity(Vector(0, 0, math.sin(now * 8) * 0.1))
         if not ply:IsPlayer() then
             local body = ply:GetPhysicsObject()
             if IsValid(body) and body:IsMotionEnabled() then
@@ -103,13 +123,13 @@ function ENT:Think()
         if now >= self.NextTarget then self.Target = self:FindTarget(); self.NextTarget = now + 0.5 end
         if IsValid(self.Target) then
             local delta = self.Target:WorldSpaceCenter() - self:GetPos()
-            if delta:Length() < 45 and now >= (self.AttachCooldown or 0) and not util.TraceLine({start = self:GetPos(), endpos = self.Target:WorldSpaceCenter(), filter = {self, self.Target}}).Hit then
+            if delta:Length() < 45 and now >= (self.AttachCooldown or 0) and not util.TraceLine({start = self:GetPos(), endpos = self.Target:WorldSpaceCenter(), filter = {self, body, self.Target}}).Hit then
                 self:Attach(self.Target)
             else
                 local horizontal = Vector(delta.x, delta.y, 0)
                 horizontal:Normalize()
                 local wall = util.TraceLine({start = self:GetPos(), endpos = self:GetPos() + horizontal * 20, filter = self, mask = MASK_SOLID_BRUSHONLY})
-                local desired = horizontal * config("speed")
+                local desired = horizontal * math.min(config("speed"), 100)
                 if wall.Hit and delta.z > 35 then desired = Vector(0, 0, config("speed")) - wall.HitNormal * 20 end
                 local sway = Vector(-horizontal.y, horizontal.x, 0) * math.sin(now * 8) * config("speed") * 0.15
                 local current = phys:GetVelocity()
@@ -132,3 +152,9 @@ function ENT:OnTakeDamage(dmg)
         SafeRemoveEntityDelayed(self, 120)
     end
 end
+
+hook.Add("EntityTakeDamage", "CoilBodyDamage", function(ent, dmg)
+    if IsValid(ent.CoilController) then
+        ent.CoilController:OnTakeDamage(dmg)
+    end
+end)
