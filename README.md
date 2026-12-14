@@ -1,5 +1,7 @@
 # Coil
 
+Version 0.1.1
+
 Coil is a small cable creature for Garry's Mod Sandbox.
 Spawn it from NPCs > Coil. Configure health, movement, damage, escape and optional spawning in Utilities > Admin > Coil.
 Natural spawning is disabled by default. The server controls all gameplay settings.

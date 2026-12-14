@@ -83,7 +83,8 @@ function ENT:Think()
         if self.AttachBone then pos = ply:GetBonePosition(self.AttachBone) end
         pos = (pos or (ply:GetPos() + Vector(0, 0, 32))) + self.AttachOffset
         local correction = (pos - self:GetPos()) * 12 - phys:GetVelocity() * 4
-        correction = correction:GetClampedToMaxLength(450)
+        local length = correction:Length()
+        if length > 450 then correction = correction * (450 / length) end
         phys:Wake()
         phys:SetVelocity(correction)
         for i, segment in ipairs(self.Segments) do
