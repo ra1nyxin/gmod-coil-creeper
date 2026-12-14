@@ -7,20 +7,21 @@ list.Set("NPC", "coil_creeper", {
 })
 
 local settings = {
-    health = {"25", "Health", 1, 1000},
-    speed = {"100", "Speed", 10, 400},
-    damage = {"1", "Damage per second", 0, 100},
-    detection = {"1200", "Detection distance", 100, 5000},
-    run_escape = {"15", "Sprint escape chance (%)", 0, 100},
-    jump_escape = {"35", "Jump escape chance (%)", 0, 100},
-    ragdolls = {"0", "Feed on ragdolls", 0, 1},
-    natural = {"0", "Natural spawning", 0, 1},
-    interval = {"30", "Spawn interval (seconds)", 2, 300},
-    limit = {"5", "Maximum natural Coils", 0, 50},
-    min_distance = {"500", "Minimum spawn distance", 100, 3000},
-    max_distance = {"1200", "Maximum spawn distance", 200, 5000},
-    hidden = {"1", "Spawn outside player view", 0, 1},
-    behind_wall = {"0", "Require cover from all players", 0, 1}
+    health = {"25", "生命值", 1, 1000},
+    speed = {"100", "爬行速度", 10, 400},
+    force = {"12000", "爬行牵引力", 0, 50000},
+    damage = {"1", "每秒伤害", 0, 100},
+    detection = {"1200", "发现距离", 100, 5000},
+    run_escape = {"15", "跑步挣脱概率（%）", 0, 100},
+    jump_escape = {"35", "跳跃挣脱概率（%）", 0, 100},
+    ragdolls = {"0", "寻找并吸食布娃娃", 0, 1},
+    natural = {"0", "开启自然生成", 0, 1},
+    interval = {"30", "生成间隔（秒）", 2, 300},
+    limit = {"5", "自然生成数量上限", 0, 50},
+    min_distance = {"500", "最小生成距离", 100, 3000},
+    max_distance = {"1200", "最大生成距离", 200, 5000},
+    hidden = {"1", "在玩家视野外生成", 0, 1},
+    behind_wall = {"0", "仅在所有玩家视线被遮挡处生成", 0, 1}
 }
 
 if SERVER then
@@ -71,7 +72,7 @@ else
     hook.Add("PopulateToolMenu", "CoilSettings", function()
         spawnmenu.AddToolMenuOption("Utilities", "Admin", "CoilSettings", "Coil", "", "", function(panel)
             panel:Help("Coil")
-            for _, key in ipairs({"natural", "hidden", "behind_wall", "ragdolls", "health", "speed", "damage", "detection", "run_escape", "jump_escape", "interval", "limit", "min_distance", "max_distance"}) do
+            for _, key in ipairs({"natural", "hidden", "behind_wall", "ragdolls", "health", "speed", "force", "damage", "detection", "run_escape", "jump_escape", "interval", "limit", "min_distance", "max_distance"}) do
                 local info = settings[key]
                 if key == "natural" or key == "hidden" or key == "behind_wall" or key == "ragdolls" then
                     panel:CheckBox(info[2], "coil_" .. key)

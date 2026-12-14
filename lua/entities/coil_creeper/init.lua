@@ -21,6 +21,11 @@ function ENT:Initialize()
     body:SetAngles(self:GetAngles())
     body:Spawn()
     body:Activate()
+    self.CoilMass = 0
+    for i = 0, body:GetPhysicsObjectCount() - 1 do
+        local segment = body:GetPhysicsObjectNum(i)
+        if IsValid(segment) then self.CoilMass = self.CoilMass + segment:GetMass() end
+    end
     body:SetCollisionGroup(COLLISION_GROUP_WEAPON)
     body.CoilController = self
     self.CoilBody = body
@@ -129,12 +134,22 @@ function ENT:Think()
                 local horizontal = Vector(delta.x, delta.y, 0)
                 horizontal:Normalize()
                 local wall = util.TraceLine({start = self:GetPos(), endpos = self:GetPos() + horizontal * 20, filter = self, mask = MASK_SOLID_BRUSHONLY})
-                local desired = horizontal * math.min(config("speed"), 100)
-                if wall.Hit and delta.z > 35 then desired = Vector(0, 0, config("speed")) - wall.HitNormal * 20 end
-                local sway = Vector(-horizontal.y, horizontal.x, 0) * math.sin(now * 8) * config("speed") * 0.15
+                local speed = config("speed")
+                local climbing = wall.Hit and delta.z > 35
+                local desired = horizontal * speed
+                if climbing then desired = Vector(0, 0, speed) - wall.HitNormal * 20 end
+                local sway = Vector(-horizontal.y, horizontal.x, 0) * math.sin(now * 8) * speed * 0.15
                 local current = phys:GetVelocity()
+                local velocityError = desired + sway - current
+                if not climbing then velocityError.z = 0 end
+                local traction = velocityError * math.max(self.CoilMass, phys:GetMass()) * 6
+                local forceLimit = config("force")
+                local forceLength = traction:Length()
+                if forceLength > forceLimit and forceLength > 0 then
+                    traction = traction * (forceLimit / forceLength)
+                end
                 phys:Wake()
-                phys:SetVelocity(Vector(desired.x + sway.x, desired.y + sway.y, wall.Hit and desired.z or current.z))
+                phys:ApplyForceCenter(traction)
             end
         end
     end
