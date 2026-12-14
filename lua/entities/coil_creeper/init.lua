@@ -76,16 +76,20 @@ local function attachmentPosition(ent, bone, offset)
         if not ent:IsPlayer() then
             local index = ent:TranslateBoneToPhysBone(bone)
             local anchor = index and index >= 0 and ent:GetPhysicsObjectNum(index)
-            if IsValid(anchor) then return anchor:LocalToWorld(offset) end
+            if IsValid(anchor) then return anchor:LocalToWorld(offset), anchor:GetVelocity() end
         end
         local matrix = ent:GetBoneMatrix(bone)
-        if matrix then return LocalToWorld(offset, angle_zero, matrix:GetTranslation(), matrix:GetAngles()) end
+        if matrix then
+            local position = LocalToWorld(offset, angle_zero, matrix:GetTranslation(), matrix:GetAngles())
+            return position, ent:GetVelocity()
+        end
         local position, angles = ent:GetBonePosition(bone)
         if position and angles and position ~= ent:GetPos() then
-            return LocalToWorld(offset, angle_zero, position, angles)
+            local worldPosition = LocalToWorld(offset, angle_zero, position, angles)
+            return worldPosition, ent:GetVelocity()
         end
     end
-    return ent:LocalToWorld(Vector(0, 0, 32) + offset)
+    return ent:LocalToWorld(Vector(0, 0, 32) + offset), ent:GetVelocity()
 end
 
 function ENT:Think()
@@ -103,20 +107,10 @@ function ENT:Think()
     end
     if IsValid(self.Victim) and ((self.Victim:IsPlayer() and self.Victim:Alive()) or (self.Victim:GetClass() == "prop_ragdoll" and config("ragdolls") == 1 and now < self.AttachUntil)) then
         local ply = self.Victim
-        local pos = attachmentPosition(ply, self.AttachBone, self.AttachOffset)
+        local pos, velocity = attachmentPosition(ply, self.AttachBone, self.AttachOffset)
         phys:Wake()
-        phys:ComputeShadowControl({
-            secondstoarrive = 0.08,
-            pos = pos,
-            angle = phys:GetAngles(),
-            maxangular = 200,
-            maxangulardamp = 1000,
-            maxspeed = 1200,
-            maxspeeddamp = 2000,
-            dampfactor = 0.8,
-            teleportdistance = 0,
-            deltatime = 0.05
-        })
+        phys:SetPos(pos)
+        phys:SetVelocity(velocity)
         phys:AddAngleVelocity(Vector(0, 0, math.sin(now * 8) * 0.1))
         if not ply:IsPlayer() then
             local body = ply:GetPhysicsObject()
@@ -182,6 +176,8 @@ end
 
 function ENT:OnTakeDamage(dmg)
     if self.Dead then return end
+    local attacker = dmg:GetAttacker()
+    if not IsValid(attacker) or not attacker:IsPlayer() then return end
     self:SetHealth(self:Health() - dmg:GetDamage())
     if self:Health() <= 0 then
         self.Dead = true
@@ -194,5 +190,6 @@ end
 hook.Add("EntityTakeDamage", "CoilBodyDamage", function(ent, dmg)
     if IsValid(ent.CoilController) then
         ent.CoilController:OnTakeDamage(dmg)
+        return true
     end
 end)

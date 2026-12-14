@@ -9,7 +9,7 @@ list.Set("NPC", "coil_creeper", {
 local settings = {
     health = {"25", "生命值", 1, 1000},
     speed = {"100", "爬行速度", 10, 400},
-    force = {"6000", "爬行牵引力", 0, 50000},
+    force = {"800", "爬行牵引力", 0, 50000},
     damage = {"1", "每秒伤害", 0, 100},
     detection = {"1200", "发现距离", 100, 5000},
     run_escape = {"15", "跑步挣脱概率（%）", 0, 100},
@@ -28,6 +28,12 @@ if SERVER then
     for key, info in pairs(settings) do
         CreateConVar("coil_" .. key, info[1], FCVAR_ARCHIVE, info[2], info[3], info[4])
     end
+    concommand.Add("coil_reset_defaults", function(ply)
+        if IsValid(ply) and not ply:IsAdmin() then return end
+        for key, info in pairs(settings) do
+            GetConVar("coil_" .. key):SetString(info[1])
+        end
+    end)
     local nextSpawn = 0
     hook.Add("Think", "CoilNaturalSpawn", function()
         if GetConVar("coil_natural"):GetBool() == false or CurTime() < nextSpawn then return end
@@ -72,6 +78,7 @@ else
     hook.Add("PopulateToolMenu", "CoilSettings", function()
         spawnmenu.AddToolMenuOption("Utilities", "Admin", "CoilSettings", "Coil", "", "", function(panel)
             panel:Help("Coil")
+            panel:Button("恢复默认值", "coil_reset_defaults")
             for _, key in ipairs({"natural", "hidden", "behind_wall", "ragdolls", "health", "speed", "force", "damage", "detection", "run_escape", "jump_escape", "interval", "limit", "min_distance", "max_distance"}) do
                 local info = settings[key]
                 if key == "natural" or key == "hidden" or key == "behind_wall" or key == "ragdolls" then
