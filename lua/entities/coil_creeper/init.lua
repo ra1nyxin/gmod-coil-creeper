@@ -5,36 +5,18 @@ include("shared.lua")
 local function config(name)
     return GetConVar("coil_" .. name):GetFloat()
 end
-
 function ENT:Initialize()
-    self:SetModel("models/props_junk/garbage_metalcan001a.mdl")
-    self:SetMaterial("models/debug/debugwhite")
-    self:SetColor(Color(35, 28, 24))
-    self:SetModelScale(0.1, 0)
-    self:PhysicsInitSphere(2.5, "metal")
+    self:SetModel("models/props_lab/power_cable001.mdl")
+    self:PhysicsInit(SOLID_VPHYSICS)
     self:SetMoveType(MOVETYPE_VPHYSICS)
     self:SetSolid(SOLID_VPHYSICS)
     self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
     self:SetHealth(config("health"))
-    self.Segments = {}
     self.NextBite = 0
     self.NextEscape = 0
     self.NextTarget = 0
     local head = self:GetPhysicsObject()
-    if IsValid(head) then head:SetMass(2); head:Wake() end
-    local previous = self
-    for i = 1, 9 do
-        local part = ents.Create("coil_segment")
-        if not IsValid(part) then break end
-        part:SetPos(self:GetPos() - self:GetForward() * (i * 5))
-        part.CoilHead = self
-        part:Spawn()
-        self.Segments[#self.Segments + 1] = part
-        local rope, visual = constraint.Rope(previous, part, 0, 0, vector_origin, vector_origin, 5, 0, 0, 2, "cable/cable2", true)
-        if IsValid(rope) then self:DeleteOnRemove(rope) end
-        if IsValid(visual) then self:DeleteOnRemove(visual) end
-        previous = part
-    end
+    if IsValid(head) then head:SetMass(2); head:SetDamping(1, 8); head:Wake() end
 end
 
 function ENT:FindTarget()
@@ -87,15 +69,7 @@ function ENT:Think()
         if length > 450 then correction = correction * (450 / length) end
         phys:Wake()
         phys:SetVelocity(correction)
-        for i, segment in ipairs(self.Segments) do
-            if IsValid(segment) then
-                local body = segment:GetPhysicsObject()
-                if IsValid(body) and body:IsMotionEnabled() then
-                    local phase = now * 9 - i * 0.65
-                    body:ApplyForceCenter(Vector(math.sin(phase), math.cos(phase), math.sin(phase * 0.7)) * body:GetMass() * 20)
-                end
-            end
-        end
+        phys:AddAngleVelocity(Vector(0, 0, math.sin(now * 8) * 0.5))
         if not ply:IsPlayer() then
             local body = ply:GetPhysicsObject()
             if IsValid(body) and body:IsMotionEnabled() then
@@ -156,11 +130,5 @@ function ENT:OnTakeDamage(dmg)
         self:ReleaseVictim()
         self:SetCollisionGroup(COLLISION_GROUP_WEAPON)
         SafeRemoveEntityDelayed(self, 120)
-    end
-end
-
-function ENT:OnRemove()
-    for _, part in ipairs(self.Segments or {}) do
-        if IsValid(part) then part:Remove() end
     end
 end
